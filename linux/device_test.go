@@ -1,13 +1,16 @@
 package linux
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/hpe-storage/common-host-libs/model"
+	"github.com/sirupsen/logrus"
 )
 
 // TestSecondaryRemapScopes covers CON-5018 FIX-1b: each secondary (replicated / APP)
@@ -341,5 +344,37 @@ func TestCheckRemappedLunPath_3PAR_CacheUnreadable_NotRemapped(t *testing.T) {
 	}
 	if found {
 		t.Fatalf("expected unreadable cached vpd_pg80 to fail safe (not remapped), got remapped=true")
+	}
+}
+
+// CON-5103: staging a host-encrypted volume must not log the LUKS passphrase or CHAP password.
+func TestRescanLoginVolumeDoesNotLogSecrets(t *testing.T) {
+	const key, password = "luks-passphrase-canary", "chap-password-canary"
+
+	var buf bytes.Buffer
+	std := logrus.StandardLogger()
+	out, level := std.Out, std.GetLevel()
+	logrus.SetOutput(&buf)
+	logrus.SetLevel(logrus.TraceLevel)
+	defer func() {
+		logrus.SetOutput(out)
+		logrus.SetLevel(level)
+	}()
+
+	// No target IQNs, so the function returns before running any host command.
+	_ = rescanLoginVolume(&model.Volume{
+		SerialNumber:   "60002ac0000000000000000000002fd0",
+		AccessProtocol: "iscsi",
+		LunID:          "7",
+		EncryptionKey:  key,
+		Chap:           &model.ChapInfo{Name: "chapuser", Password: password},
+	})
+
+	logged := buf.String()
+	if !strings.Contains(logged, "rescanLoginVolume") {
+		t.Fatal("trace output was not captured")
+	}
+	if strings.Contains(logged, key) || strings.Contains(logged, password) {
+		t.Errorf("secret found in log output:\n%s", logged)
 	}
 }
