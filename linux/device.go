@@ -479,8 +479,8 @@ func rescanLoginVolume(volume *model.Volume) error {
 }
 
 func rescanLoginVolumeForBackend(volObj *model.Volume) error {
-	log.Tracef("Called rescanLoginVolumeForBackend serial %s, lun %s, accessProtocol %s, targets %v, discoveryIPs %v",
-		volObj.SerialNumber, volObj.LunID, volObj.AccessProtocol, volObj.TargetNames(), volObj.DiscoveryIPs)
+	log.Tracef("Called rescanLoginVolumeForBackend serial %s, lun %s, accessProtocol %s, targets %v, targetAddress %s, discoveryIPs %v",
+		volObj.SerialNumber, volObj.LunID, volObj.AccessProtocol, volObj.TargetNames(), volObj.TargetAddress, volObj.DiscoveryIPs)
 	var err error
 	if strings.EqualFold(volObj.AccessProtocol, "fc") {
 		// FC volume — scope rescan to hosts connected to this volume's target ports
